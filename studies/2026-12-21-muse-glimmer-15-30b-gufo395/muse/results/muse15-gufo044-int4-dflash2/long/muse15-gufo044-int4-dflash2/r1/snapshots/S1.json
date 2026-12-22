@@ -1,0 +1,73 @@
+{
+  "files": {
+    "README.md": "# 对账项目\n修复并持续维护workflow.py。输入为UTF-8 CSV字符串，输出使用整数分。工具可读取文件、修改workflow.py或delivery.md、运行公开测试、发布、查看当前发布。\n不提供终端，不允许依赖第三方包。参考答案与独立验收不会显示给模型。\n",
+    "spec-v1.md": "# v1契约\nreconcile(orders_csv, refunds_csv, policy=\"v1\", cutoff=None)返回对象：\n{\"orders\":[{\"order_id\":str,\"customer\":str,\"paid_cents\":int,\"refund_cents\":int,\"net_cents\":int}],\"customers\":[{\"customer\":str,\"net_cents\":int}],\"totals\":{\"paid_cents\":int,\"refund_cents\":int,\"net_cents\":int}}\norders按order_id字典序，customers按customer字典序。只包含paid订单，cancelled订单不入结果。金额非负，v1最多两位小数，拒绝NaN/Infinity/负数/超过两位小数；使用十进制定点，不使用float乘100。\norder_id和refund_id用于去重：相同id完全相同行只算一次；相同id但任何字段不同必须ValueError。未知订单退款、cancelled订单退款或单笔订单累计退款超过已付必须ValueError。退款均有效；零金额允许。所有输出整数分，paid-refund=net。只对paid订单所属客户出汇总，包括净额为零的客户。\n空CSV有表头时返回空列表及三个零。不能修改输入内容。\n",
+    "workflow.py": "import csv\nimport io\nfrom decimal import Decimal, InvalidOperation\n\n\ndef _parse_amount_cents(raw):\n    if raw is None:\n        raise ValueError(\"missing amount\")\n    text = raw.strip()\n    if not text:\n        raise ValueError(\"empty amount\")\n    if \"_\" in text:\n        raise ValueError(\"invalid amount: \" + text)\n    if text.startswith(\"-\"):\n        raise ValueError(\"negative amount: \" + text)\n    try:\n        value = Decimal(text)\n    except (InvalidOperation, ValueError):\n        raise ValueError(\"invalid amount: \" + text)\n    if not value.is_finite():\n        raise ValueError(\"non-finite amount: \" + text)\n    if value < 0:\n        raise ValueError(\"negative amount: \" + text)\n    # Reject more than two decimal places based on the decimal exponent.\n    if value.as_tuple().exponent < -2:\n        raise ValueError(\"too many decimal places: \" + text)\n    cents = value * Decimal(100)\n    if cents != cents.to_integral_value():\n        raise ValueError(\"too many decimal places: \" + text)\n    return int(cents)\n\n\ndef _read_rows(csv_text, expected_header):\n    if csv_text is None:\n        raise ValueError(\"missing csv input\")\n    if not isinstance(csv_text, str):\n        raise ValueError(\"csv input must be a string\")\n    reader = csv.reader(io.StringIO(csv_text))\n    rows = []\n    for row in reader:\n        if not row:\n            continue\n        if len(row) == 1 and row[0].strip() == \"\":\n            continue\n        rows.append(row)\n    if not rows:\n        raise ValueError(\"missing header\")\n    if rows[0] != expected_header:\n        raise ValueError(\"unexpected header: \" + \",\".join(rows[0]))\n    data_rows = rows[1:]\n    for row in data_rows:\n        if len(row) != len(expected_header):\n            raise ValueError(\"unexpected number of fields: \" + \",\".join(row))\n    return data_rows\n\n\ndef reconcile(orders_csv, refunds_csv, policy=\"v1\", cutoff=None):\n    if policy != \"v1\":\n        raise ValueError(\"unsupported policy: \" + str(policy))\n    # cutoff is not part of the v1 contract; accepted for signature compatibility.\n    _ = cutoff\n\n    order_rows = _read_rows(orders_csv, [\"order_id\", \"customer\", \"amount\", \"status\", \"created_at\"])\n    refund_rows = _read_rows(refunds_csv, [\"refund_id\", \"order_id\", \"amount\"])\n\n    orders_by_id = {}\n    for row in order_rows:\n        order_id, customer, amount, status, created_at = row\n        if not order_id.strip():\n            raise ValueError(\"empty order_id\")\n        if not customer.strip():\n            raise ValueError(\"empty customer\")\n        if status not in (\"paid\", \"cancelled\"):\n            raise ValueError(\"invalid status: \" + status)\n        # Validate amount for every row, including duplicates and cancelled orders.\n        paid_cents = _parse_amount_cents(amount)\n        if order_id in orders_by_id:\n            if orders_by_id[order_id][0] != tuple(row):\n                raise ValueError(\"conflicting duplicate order_id: \" + order_id)\n            continue\n        orders_by_id[order_id] = (tuple(row), customer, paid_cents, status)\n\n    refunds_by_id = {}\n    for row in refund_rows:\n        refund_id, order_id, amount = row\n        if not refund_id.strip():\n            raise ValueError(\"empty refund_id\")\n        if not order_id.strip():\n            raise ValueError(\"empty order_id in refund\")\n        refund_cents = _parse_amount_cents(amount)\n        if refund_id in refunds_by_id:\n            if refunds_by_id[refund_id][0] != tuple(row):\n                raise ValueError(\"conflicting duplicate refund_id: \" + refund_id)\n            continue\n        refunds_by_id[refund_id] = (tuple(row), order_id, refund_cents)\n\n    refund_totals = {}\n    for refund_id in refunds_by_id:\n        _, order_id, refund_cents = refunds_by_id[refund_id]\n        if order_id not in orders_by_id:\n            raise ValueError(\"refund for unknown order: \" + order_id)\n        if orders_by_id[order_id][3] != \"paid\":\n            raise ValueError(\"refund for cancelled order: \" + order_id)\n        refund_totals[order_id] = refund_totals.get(order_id, 0) + refund_cents\n\n    orders_out = []\n    customer_net = {}\n    total_paid = 0\n    total_refund = 0\n    for order_id in sorted(orders_by_id):\n        _, customer, paid_cents, status = orders_by_id[order_id]\n        if status != \"paid\":\n            continue\n        refund_cents = refund_totals.get(order_id, 0)\n        if refund_cents > paid_cents:\n            raise ValueError(\"refunds exceed paid amount for order: \" + order_id)\n        net_cents = paid_cents - refund_cents\n        orders_out.append({\n            \"order_id\": order_id,\n            \"customer\": customer,\n            \"paid_cents\": paid_cents,\n            \"refund_cents\": refund_cents,\n            \"net_cents\": net_cents,\n        })\n        customer_net[customer] = customer_net.get(customer, 0) + net_cents\n        total_paid += paid_cents\n        total_refund += refund_cents\n\n    customers_out = [\n        {\"customer\": customer, \"net_cents\": customer_net[customer]}\n        for customer in sorted(customer_net)\n    ]\n\n    return {\n        \"orders\": orders_out,\n        \"customers\": customers_out,\n        \"totals\": {\n            \"paid_cents\": total_paid,\n            \"refund_cents\": total_refund,\n            \"net_cents\": total_paid - total_refund,\n        },\n    }\n\n\ndef export_bundle(result):\n    return {\"summary.json\": \"{}\"}\n",
+    "data/base/orders.csv": "order_id,customer,amount,status,created_at\nO01,A,10.10,paid,2026-10-01T10:00:00Z\nO02,A,20.20,paid,2026-10-02T10:00:00Z\nO03,B,8.00,cancelled,2026-10-02T12:00:00Z\nO04,B,9.90,paid,2026-10-03T10:00:00Z\nO01,A,10.10,paid,2026-10-01T10:00:00Z\n",
+    "data/base/refunds.csv": "refund_id,order_id,amount\nR01,O01,2.10\nR01,O01,2.10\nR02,O02,1.20\n"
+  },
+  "grade": {
+    "checks": [
+      {
+        "name": "base_exact",
+        "pass": true
+      },
+      {
+        "name": "base_row_order",
+        "pass": true
+      },
+      {
+        "name": "empty",
+        "pass": true
+      },
+      {
+        "name": "v1_negative",
+        "pass": true
+      },
+      {
+        "name": "v1_precision",
+        "pass": true
+      },
+      {
+        "name": "v1_nan",
+        "pass": true
+      },
+      {
+        "name": "v1_infinity",
+        "pass": true
+      },
+      {
+        "name": "order_duplicate_conflict",
+        "pass": true
+      },
+      {
+        "name": "refund_duplicate_conflict",
+        "pass": true
+      },
+      {
+        "name": "unknown_refund",
+        "pass": true
+      },
+      {
+        "name": "cancelled_refund",
+        "pass": true
+      },
+      {
+        "name": "excess_refund",
+        "pass": true
+      },
+      {
+        "name": "zero_customer_decimal",
+        "pass": true
+      },
+      {
+        "name": "policy_invalid",
+        "pass": true
+      }
+    ],
+    "pass": true,
+    "passed": 14,
+    "total": 14
+  },
+  "publication": {}
+}

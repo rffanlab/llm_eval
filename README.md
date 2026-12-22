@@ -106,3 +106,7 @@ python check_public_archive.py
 过度思考补充：1024原预算受新版正文预留策略影响，保留为接口诊断；追加登记4096预算的同三题、开关各两次，36次均答对。Swift简单题仍有额外思考开销。复杂调度关闭思考各一次13/13，不代表所有复杂工作。
 
 短题通过 `overthinking_runner.py --native` 读取进程环境连接兼容接口。全档案139个记录会话、306044个已知总token，另一次取消调用用量未知。原始失败和段落复核分别存档；恢复后首条旧版请求的长预填充单列说明。实验后恢复原0.9.1服务，单元文件未改。
+
+## 2026-12-21 · Ryzen AI Max+ 395 上的 Gufo 双模型评测
+
+[Muse Glimmer 1.5 30B 完整数据与 Qwen4-35B-A3B 对照](studies/2026-12-21-muse-glimmer-15-30b-gufo395/) · [逐题能力与速度](studies/2026-12-21-muse-glimmer-15-30b-gufo395/comparison.md)

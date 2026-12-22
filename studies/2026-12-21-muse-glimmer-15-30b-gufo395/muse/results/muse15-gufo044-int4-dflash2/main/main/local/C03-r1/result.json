@@ -1,0 +1,568 @@
+{
+  "task": "C03",
+  "provider": "local",
+  "profile": "muse15-gufo044-int4-dflash2",
+  "round": 1,
+  "variant": "main",
+  "model_requested": "meta-models/Muse-Glimmer-1.5-30B-INT4",
+  "fixture_sha256": "d9ab3c3757841c36cd80cea1bf6d76ac14c0bdbfb3b11033d3323d7f6adb92f4",
+  "usage": {
+    "prompt_tokens": 372,
+    "completion_tokens": 3869,
+    "total_tokens": 4241
+  },
+  "usage_complete": true,
+  "turns": [
+    {
+      "index": 1,
+      "content": "```python\ndef schedule(tasks, capacity):\n    if not tasks:\n        return {\"jobs\": [], \"makespan\": 0}\n\n    if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity <= 0:\n        raise ValueError(\"capacity must be a positive integer\")\n\n    durations = {}\n    units_map = {}\n    deps_map = {}\n\n    for task in tasks:\n        tid = task[\"id\"]\n        if tid in durations:\n            raise ValueError(\"duplicate id\")\n        durations[tid] = task[\"duration\"]\n        units_map[tid] = task[\"units\"]\n        deps_map[tid] = list(task[\"deps\"])\n\n    for tid in durations:\n        duration = durations[tid]\n        units = units_map[tid]\n        if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:\n            raise ValueError(\"duration must be a positive integer\")\n        if isinstance(units, bool) or not isinstance(units, int) or units <= 0:\n            raise ValueError(\"units must be a positive integer\")\n        if units > capacity:\n            raise ValueError(\"units exceeds capacity\")\n\n    for tid, deps in deps_map.items():\n        for dep in deps:\n            if dep not in durations:\n                raise ValueError(\"unknown dependency\")\n\n    unique_deps = {tid: set(deps) for tid, deps in deps_map.items()}\n    dependents = {tid: [] for tid in durations}\n    indegree = {}\n    for tid, ds in unique_deps.items():\n        indegree[tid] = len(ds)\n        for dep in ds:\n            dependents[dep].append(tid)\n\n    queue = [tid for tid, deg in indegree.items() if deg == 0]\n    processed = 0\n    while queue:\n        cur = queue.pop()\n        processed += 1\n        for nxt in dependents[cur]:\n            indegree[nxt] -= 1\n            if indegree[nxt] == 0:\n                queue.append(nxt)\n\n    if processed != len(durations):\n        raise ValueError(\"cycle dependency\")\n\n    time = 0\n    available = capacity\n    running = []\n    started = set()\n    completed = set()\n    result = {}\n\n    while len(completed) < len(durations):\n        still_running = []\n        for end, tid, u in running:\n            if end <= time:\n                completed.add(tid)\n                available += u\n            else:\n                still_running.append((end, tid, u))\n        running = still_running\n\n        ready = [\n            tid\n            for tid in sorted(durations)\n            if tid not in started and all(dep in completed for dep in unique_deps[tid])\n        ]\n\n        for tid in ready:\n            u = units_map[tid]\n            if u <= available:\n                start = time\n                end = time + durations[tid]\n                result[tid] = (start, end)\n                started.add(tid)\n                available -= u\n                running.append((end, tid, u))\n\n        if len(completed) == len(durations):\n            break\n\n        if not running:\n            raise ValueError(\"cycle dependency\")\n\n        time = min(end for end, _, _ in running)\n\n    jobs = [\n        {\"id\": tid, \"start\": result[tid][0], \"end\": result[tid][1]}\n        for tid in sorted(result)\n    ]\n    makespan = max((end for _, end in result.values()), default=0)\n    return {\"jobs\": jobs, \"makespan\": makespan}\n```",
+      "returned_model": "meta-models/Muse-Glimmer-1.5-30B-INT4",
+      "reasoning_chars": 13356,
+      "tool_calls": [],
+      "usage": {
+        "prompt_tokens": 372,
+        "completion_tokens": 3869,
+        "total_tokens": 4241,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3123
+        },
+        "cached_tokens": 0,
+        "prompt_tokens_per_second": 281.2474610470509,
+        "completion_tokens_per_second": 63.49359149984346,
+        "draft_tokens": 7363,
+        "draft_tokens_accepted": 3118,
+        "gufo": {
+          "component_cache": {
+            "schema": "component-cache-v1",
+            "reuse": "none",
+            "selection_reason": 4,
+            "deepest_live_tokens": 0,
+            "deepest_ram_tokens": 0,
+            "deepest_disk_tokens": 0,
+            "selected_tokens": 0,
+            "restored_bytes": 0,
+            "remapped_bytes": 0,
+            "prefilled_tokens": 372,
+            "captures": 1,
+            "captured_capacity_bytes": 25362432,
+            "borrowed_capacity_bytes": 0,
+            "copied_payload_bytes": 24830480,
+            "shared_payload_bytes": 0,
+            "captured_checkpoint_ids": [
+              10581
+            ],
+            "global_spill": {
+              "idle_bytes": 0,
+              "foreground_bytes": 0,
+              "idle_copy_ms": 0,
+              "foreground_copy_ms": 0,
+              "stream_wait_ms": 0,
+              "residual_wait_ms": 0.523252,
+              "reassignments": 114,
+              "idle_failures": 0
+            },
+            "global_ledger_bytes": 10949115954,
+            "global_ram_bytes": 10949115954,
+            "global_peak_ledger_bytes": 10950163696,
+            "global_peak_ram_bytes": 10950163696,
+            "global_persistence_pinned_bytes": 0,
+            "global_peak_persistence_pinned_bytes": 0,
+            "global_categories": {
+              "backing_free": {
+                "bytes": 2626027520,
+                "reserved_bytes": 0,
+                "peak_bytes": 3262775296
+              },
+              "backing_assigned": {
+                "bytes": 0,
+                "reserved_bytes": 0,
+                "peak_bytes": 239075328
+              },
+              "backing_materialized": {
+                "bytes": 7471562752,
+                "reserved_bytes": 0,
+                "peak_bytes": 7944208384
+              },
+              "private_state": {
+                "bytes": 117440512,
+                "reserved_bytes": 0,
+                "peak_bytes": 118358016
+              },
+              "private_tail": {
+                "bytes": 248840192,
+                "reserved_bytes": 0,
+                "peak_bytes": 262930432
+              },
+              "metadata": {
+                "bytes": 485244978,
+                "reserved_bytes": 0,
+                "peak_bytes": 486292720
+              },
+              "transfer_staging": {
+                "bytes": 0,
+                "reserved_bytes": 0,
+                "peak_bytes": 0
+              }
+            }
+          },
+          "cache_hit": false,
+          "cache_miss_reason": "disabled",
+          "cache_common_prefix_tokens": 0,
+          "cache_checkpoint_tokens": 0,
+          "cache_restore_bytes": 0,
+          "cache_snapshot_bytes": 24830480,
+          "cache_disk_queued_bytes": 0,
+          "cache_shared_bytes": 0,
+          "cache_restore_ms": 0,
+          "cache_snapshot_ms": 1.119858,
+          "cache_disk_enqueue_ms": 0.001111,
+          "cache_disk_hit": false,
+          "draft_rounds": 751,
+          "prefill_tokens": 372,
+          "prefill_chunks": 1,
+          "active_decode_prefill_chunks": 0,
+          "max_prefill_chunk_tokens": 372,
+          "max_prefill_layer_groups": 1,
+          "prefill_yield_rounds": 0,
+          "queue_depth_at_submit": 1,
+          "client_queue_depth_at_submit": 1,
+          "resident_requests_at_admission": 1,
+          "requested_logical_concurrency": 1,
+          "physical_execution_width": 1,
+          "queue_ms": 0.868114,
+          "shared_prefix_wait_ms": 0,
+          "prefill_ms": 1322.678607,
+          "decode_ms": 60935.283524000035,
+          "ttft_ms": 1323.589182,
+          "mean_inter_token_ms": 15.754310977508002,
+          "max_inter_token_ms": 84.386212,
+          "execution_plan": "serial-c1"
+        }
+      },
+      "finish_reason": "stop",
+      "timings": {
+        "prompt_n": 372,
+        "prompt_ms": 1322.678607,
+        "prompt_per_token_ms": 3.5555876532258064,
+        "prompt_per_second": 281.2474610470509,
+        "predicted_n": 3869,
+        "predicted_ms": 60935.283524000035,
+        "predicted_per_token_ms": 15.74962096769192,
+        "predicted_per_second": 63.49359149984346,
+        "cache_n": 0,
+        "cache_restore_ms": 0,
+        "cache_snapshot_ms": 1.119858,
+        "cache_disk_enqueue_ms": 0.001111,
+        "draft_rounds": 751,
+        "draft_n": 7363,
+        "draft_n_accepted": 3118,
+        "component_cache": {
+          "schema": "component-cache-v1",
+          "reuse": "none",
+          "selection_reason": 4,
+          "deepest_live_tokens": 0,
+          "deepest_ram_tokens": 0,
+          "deepest_disk_tokens": 0,
+          "selected_tokens": 0,
+          "restored_bytes": 0,
+          "remapped_bytes": 0,
+          "prefilled_tokens": 372,
+          "captures": 1,
+          "captured_capacity_bytes": 25362432,
+          "borrowed_capacity_bytes": 0,
+          "copied_payload_bytes": 24830480,
+          "shared_payload_bytes": 0,
+          "captured_checkpoint_ids": [
+            10581
+          ],
+          "global_spill": {
+            "idle_bytes": 0,
+            "foreground_bytes": 0,
+            "idle_copy_ms": 0,
+            "foreground_copy_ms": 0,
+            "stream_wait_ms": 0,
+            "residual_wait_ms": 0.523252,
+            "reassignments": 114,
+            "idle_failures": 0
+          },
+          "global_ledger_bytes": 10949115954,
+          "global_ram_bytes": 10949115954,
+          "global_peak_ledger_bytes": 10950163696,
+          "global_peak_ram_bytes": 10950163696,
+          "global_persistence_pinned_bytes": 0,
+          "global_peak_persistence_pinned_bytes": 0,
+          "global_categories": {
+            "backing_free": {
+              "bytes": 2626027520,
+              "reserved_bytes": 0,
+              "peak_bytes": 3262775296
+            },
+            "backing_assigned": {
+              "bytes": 0,
+              "reserved_bytes": 0,
+              "peak_bytes": 239075328
+            },
+            "backing_materialized": {
+              "bytes": 7471562752,
+              "reserved_bytes": 0,
+              "peak_bytes": 7944208384
+            },
+            "private_state": {
+              "bytes": 117440512,
+              "reserved_bytes": 0,
+              "peak_bytes": 118358016
+            },
+            "private_tail": {
+              "bytes": 248840192,
+              "reserved_bytes": 0,
+              "peak_bytes": 262930432
+            },
+            "metadata": {
+              "bytes": 485244978,
+              "reserved_bytes": 0,
+              "peak_bytes": 486292720
+            },
+            "transfer_staging": {
+              "bytes": 0,
+              "reserved_bytes": 0,
+              "peak_bytes": 0
+            }
+          }
+        }
+      },
+      "first_event_s": 0.01354395505040884,
+      "first_reasoning_s": 1.4197386731393635,
+      "first_content_s": 58.25986777897924,
+      "first_tool_s": null,
+      "api_elapsed_s": 62.27630296908319
+    }
+  ],
+  "started_at_epoch": 1797863750.288766,
+  "human_corrections": 0,
+  "content": "```python\ndef schedule(tasks, capacity):\n    if not tasks:\n        return {\"jobs\": [], \"makespan\": 0}\n\n    if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity <= 0:\n        raise ValueError(\"capacity must be a positive integer\")\n\n    durations = {}\n    units_map = {}\n    deps_map = {}\n\n    for task in tasks:\n        tid = task[\"id\"]\n        if tid in durations:\n            raise ValueError(\"duplicate id\")\n        durations[tid] = task[\"duration\"]\n        units_map[tid] = task[\"units\"]\n        deps_map[tid] = list(task[\"deps\"])\n\n    for tid in durations:\n        duration = durations[tid]\n        units = units_map[tid]\n        if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:\n            raise ValueError(\"duration must be a positive integer\")\n        if isinstance(units, bool) or not isinstance(units, int) or units <= 0:\n            raise ValueError(\"units must be a positive integer\")\n        if units > capacity:\n            raise ValueError(\"units exceeds capacity\")\n\n    for tid, deps in deps_map.items():\n        for dep in deps:\n            if dep not in durations:\n                raise ValueError(\"unknown dependency\")\n\n    unique_deps = {tid: set(deps) for tid, deps in deps_map.items()}\n    dependents = {tid: [] for tid in durations}\n    indegree = {}\n    for tid, ds in unique_deps.items():\n        indegree[tid] = len(ds)\n        for dep in ds:\n            dependents[dep].append(tid)\n\n    queue = [tid for tid, deg in indegree.items() if deg == 0]\n    processed = 0\n    while queue:\n        cur = queue.pop()\n        processed += 1\n        for nxt in dependents[cur]:\n            indegree[nxt] -= 1\n            if indegree[nxt] == 0:\n                queue.append(nxt)\n\n    if processed != len(durations):\n        raise ValueError(\"cycle dependency\")\n\n    time = 0\n    available = capacity\n    running = []\n    started = set()\n    completed = set()\n    result = {}\n\n    while len(completed) < len(durations):\n        still_running = []\n        for end, tid, u in running:\n            if end <= time:\n                completed.add(tid)\n                available += u\n            else:\n                still_running.append((end, tid, u))\n        running = still_running\n\n        ready = [\n            tid\n            for tid in sorted(durations)\n            if tid not in started and all(dep in completed for dep in unique_deps[tid])\n        ]\n\n        for tid in ready:\n            u = units_map[tid]\n            if u <= available:\n                start = time\n                end = time + durations[tid]\n                result[tid] = (start, end)\n                started.add(tid)\n                available -= u\n                running.append((end, tid, u))\n\n        if len(completed) == len(durations):\n            break\n\n        if not running:\n            raise ValueError(\"cycle dependency\")\n\n        time = min(end for end, _, _ in running)\n\n    jobs = [\n        {\"id\": tid, \"start\": result[tid][0], \"end\": result[tid][1]}\n        for tid in sorted(result)\n    ]\n    makespan = max((end for _, end in result.values()), default=0)\n    return {\"jobs\": jobs, \"makespan\": makespan}\n```",
+  "elapsed_s": 62.40007457183674,
+  "reasoning_chars": 13356,
+  "grade": {
+    "score": 100.0,
+    "pass": true,
+    "tests": [
+      {
+        "test": 1,
+        "pass": true,
+        "actual": {
+          "jobs": [],
+          "makespan": 0
+        },
+        "expected": {
+          "jobs": [],
+          "makespan": 0
+        },
+        "input_unchanged": true
+      },
+      {
+        "test": 2,
+        "pass": true,
+        "actual": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 3
+            }
+          ],
+          "makespan": 3
+        },
+        "expected": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 3
+            }
+          ],
+          "makespan": 3
+        },
+        "input_unchanged": true
+      },
+      {
+        "test": 3,
+        "pass": true,
+        "actual": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "id": "b",
+              "start": 0,
+              "end": 2
+            }
+          ],
+          "makespan": 3
+        },
+        "expected": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "id": "b",
+              "start": 0,
+              "end": 2
+            }
+          ],
+          "makespan": 3
+        },
+        "input_unchanged": true
+      },
+      {
+        "test": 4,
+        "pass": true,
+        "actual": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "id": "b",
+              "start": 3,
+              "end": 5
+            }
+          ],
+          "makespan": 5
+        },
+        "expected": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "id": "b",
+              "start": 3,
+              "end": 5
+            }
+          ],
+          "makespan": 5
+        },
+        "input_unchanged": true
+      },
+      {
+        "test": 5,
+        "pass": true,
+        "actual": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "id": "b",
+              "start": 3,
+              "end": 5
+            }
+          ],
+          "makespan": 5
+        },
+        "expected": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "id": "b",
+              "start": 3,
+              "end": 5
+            }
+          ],
+          "makespan": 5
+        },
+        "input_unchanged": true
+      },
+      {
+        "test": 6,
+        "pass": true,
+        "actual": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "id": "b",
+              "start": 4,
+              "end": 6
+            },
+            {
+              "id": "c",
+              "start": 0,
+              "end": 1
+            }
+          ],
+          "makespan": 6
+        },
+        "expected": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "id": "b",
+              "start": 4,
+              "end": 6
+            },
+            {
+              "id": "c",
+              "start": 0,
+              "end": 1
+            }
+          ],
+          "makespan": 6
+        },
+        "input_unchanged": true
+      },
+      {
+        "test": 7,
+        "pass": true,
+        "actual": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "id": "b",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "id": "c",
+              "start": 2,
+              "end": 3
+            }
+          ],
+          "makespan": 3
+        },
+        "expected": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "id": "b",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "id": "c",
+              "start": 2,
+              "end": 3
+            }
+          ],
+          "makespan": 3
+        },
+        "input_unchanged": true
+      },
+      {
+        "test": 8,
+        "pass": true,
+        "actual": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "id": "b",
+              "start": 3,
+              "end": 4
+            },
+            {
+              "id": "z",
+              "start": 0,
+              "end": 2
+            }
+          ],
+          "makespan": 4
+        },
+        "expected": {
+          "jobs": [
+            {
+              "id": "a",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "id": "b",
+              "start": 3,
+              "end": 4
+            },
+            {
+              "id": "z",
+              "start": 0,
+              "end": 2
+            }
+          ],
+          "makespan": 4
+        },
+        "input_unchanged": true
+      },
+      {
+        "test": 9,
+        "pass": true,
+        "actual": "ValueError",
+        "expected": "ValueError",
+        "input_unchanged": true
+      },
+      {
+        "test": 10,
+        "pass": true,
+        "actual": "ValueError",
+        "expected": "ValueError",
+        "input_unchanged": true
+      },
+      {
+        "test": 11,
+        "pass": true,
+        "actual": "ValueError",
+        "expected": "ValueError",
+        "input_unchanged": true
+      },
+      {
+        "test": 12,
+        "pass": true,
+        "actual": "ValueError",
+        "expected": "ValueError",
+        "input_unchanged": true
+      },
+      {
+        "test": 13,
+        "pass": true,
+        "actual": "ValueError",
+        "expected": "ValueError",
+        "input_unchanged": true
+      }
+    ]
+  },
+  "hidden_grading_s_excluded": 0.03839660715311766
+}
